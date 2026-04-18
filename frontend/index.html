@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Image Captioning</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      min-height: 100vh;
+      background: #0f0f13;
+      color: #e8e4dc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+    header h1 {
+      font-size: 2.4rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #e8c97a, #f0a86a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    header p {
+      color: #888;
+      font-size: 0.95rem;
+    }
+
+    /* ── Main Card ── */
+    .card {
+      background: #1a1a22;
+      border: 1px solid #2a2a36;
+      border-radius: 20px;
+      padding: 36px;
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* ── Section Labels ── */
+    .label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #666;
+      margin-bottom: 10px;
+    }
+
+    /* ── Upload Area ── */
+    .upload-area {
+      border: 2px dashed #2e2e3e;
+      border-radius: 14px;
+      padding: 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .upload-area:hover  { border-color: #e8c97a; background: rgba(232,201,122,0.04); }
+    .upload-area.active { border-color: #e8c97a; border-style: solid; }
+
+    .upload-area img#preview {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 12px;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .upload-area.active img#preview { opacity: 1; }
+    .upload-area.active .upload-hint  { opacity: 0; }
+
+    .upload-hint { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    .upload-icon { font-size: 2rem; }
+    .upload-text { font-size: 0.95rem; color: #aaa; }
+    .upload-sub  { font-size: 0.75rem; color: #555; }
+
+    #file-input { display: none; }
+
+    /* ── Style Selector ── */
+    .style-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .style-btn {
+      padding: 10px 6px;
+      background: #111117;
+      border: 1px solid #2a2a36;
+      border-radius: 10px;
+      color: #888;
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.72rem;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    .style-btn span { font-size: 1.1rem; }
+    .style-btn:hover   { border-color: #444; color: #ccc; }
+    .style-btn.active  { border-color: #e8c97a; background: rgba(232,201,122,0.1); color: #e8c97a; }
+
+    /* ── Generate Button ── */
+    .btn-generate {
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, #e8c97a, #f0a86a);
+      color: #111;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.04em;
+    }
+    .btn-generate:hover    { opacity: 0.9; transform: translateY(-1px); }
+    .btn-generate:disabled { opacity: 0.4; transform: none; cursor: not-allowed; }
+
+    /* ── Result Box ── */
+    .result-box {
+      display: none;
+      background: #111117;
+      border: 1px solid #2a2a36;
+      border-radius: 14px;
+      padding: 20px;
+      gap: 14px;
+      flex-direction: column;
+    }
+    .result-box.show { display: flex; }
+
+    .result-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .result-badge {
+      background: rgba(232,201,122,0.12);
+      color: #e8c97a;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid rgba(232,201,122,0.2);
+    }
+    .btn-copy {
+      background: #1e1e28;
+      border: 1px solid #2a2a36;
+      color: #888;
+      font-size: 0.8rem;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+      transition: all 0.2s;
+    }
+    .btn-copy:hover  { border-color: #444; color: #ccc; }
+    .btn-copy.copied { border-color: #5cb88a; color: #5cb88a; }
+
+    .result-text {
+      font-size: 1.05rem;
+      line-height: 1.7;
+      color: #e8e4dc;
+    }
+
+    /* ── Loading Spinner ── */
+    .loading {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 20px;
+      color: #888;
+      font-size: 0.9rem;
+    }
+    .loading.show { display: flex; }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid #2a2a36;
+      border-top-color: #e8c97a;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Error ── */
+    .error {
+      display: none;
+      background: rgba(224, 92, 106, 0.1);
+      border: 1px solid rgba(224,92,106,0.3);
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: #e05c6a;
+      font-size: 0.85rem;
+    }
+    .error.show { display: block; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🖼️ AI Image Captioning</h1>
+    <p>Upload an image, pick a style, get a caption powered by Gemini</p>
+  </header>
+
+  <div class="card">
+
+    <!-- 1. Upload -->
+    <div>
+      <div class="label">1. Upload your image</div>
+      <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
+        <img id="preview" src="" alt="preview" />
+        <div class="upload-hint">
+          <div class="upload-icon">📷</div>
+          <div class="upload-text">Click to upload an image</div>
+          <div class="upload-sub">JPG, PNG, WEBP supported</div>
+        </div>
+      </div>
+      <input type="file" id="file-input" accept="image/*" onchange="handleFile(event)" />
+    </div>
+
+    <!-- 2. Style -->
+    <div>
+      <div class="label">2. Choose a caption style</div>
+      <div class="style-grid">
+        <button class="style-btn active" data-style="descriptive" onclick="selectStyle(this)">
+          <span>📋</span> Descriptive
+        </button>
+        <button class="style-btn" data-style="creative" onclick="selectStyle(this)">
+          <span>✨</span> Creative
+        </button>
+        <button class="style-btn" data-style="technical" onclick="selectStyle(this)">
+          <span>🔬</span> Technical
+        </button>
+        <button class="style-btn" data-style="social" onclick="selectStyle(this)">
+          <span>📱</span> Social
+        </button>
+        <button class="style-btn" data-style="seo" onclick="selectStyle(this)">
+          <span>🔍</span> SEO
+        </button>
+        <button class="style-btn" data-style="accessibility" onclick="selectStyle(this)">
+          <span>♿</span> Access.
+        </button>
+        <button class="style-btn" data-style="storytelling" onclick="selectStyle(this)">
+          <span>📖</span> Story
+        </button>
+        <button class="style-btn" data-style="professional" onclick="selectStyle(this)">
+          <span>💼</span> Pro
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. Generate -->
+    <button class="btn-generate" onclick="generate()">
+      ✦ Generate Caption
+    </button>
+
+    <!-- Loading -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      Generating caption…
+    </div>
+
+    <!-- Error -->
+    <div class="error" id="error"></div>
+
+    <!-- Result -->
+    <div class="result-box" id="result-box">
+      <div class="result-top">
+        <div class="result-badge" id="result-badge">—</div>
+        <button class="btn-copy" id="copy-btn" onclick="copyCaption()">Copy</button>
+      </div>
+      <div class="result-text" id="result-text"></div>
+    </div>
+
+  </div>
+
+  <script>
+    const API = 'http://localhost:8000';
+
+    let selectedFile  = null;
+    let selectedStyle = 'descriptive';
+
+    // ── Handle File Upload ──────────────────────────────────
+    function handleFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      selectedFile = file;
+
+      // Show image preview
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('preview').src = e.target.result;
+        document.getElementById('upload-area').classList.add('active');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ── Select Style ────────────────────────────────────────
+    function selectStyle(btn) {
+      // Remove active class from all buttons
+      document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+      // Add active to clicked button
+      btn.classList.add('active');
+      selectedStyle = btn.dataset.style;
+    }
+
+    // ── Generate Caption ────────────────────────────────────
+    async function generate() {
+      if (!selectedFile) {
+        showError('Please upload an image first.');
+        return;
+      }
+
+      // Show loading, hide old results
+      setLoading(true);
+      hideResult();
+      hideError();
+
+      // Build form data to send to the API
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      formData.append('style', selectedStyle);
+
+      try {
+        const response = await fetch(`${API}/caption`, {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!response.ok) {
+          let message = 'Something went wrong. Is the backend running?';
+          try {
+            const errorData = await response.json();
+            if (errorData && errorData.detail) {
+              message = errorData.detail;
+            }
+          } catch (_) {
+            // Fall back to the generic message when the response is not JSON.
+          }
+          throw new Error(message);
+        }
+
+        const data = await response.json();
+        showResult(data.caption, data.style);
+
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // ── Copy Caption ────────────────────────────────────────
+    function copyCaption() {
+      const text = document.getElementById('result-text').textContent;
+      navigator.clipboard.writeText(text);
+      const btn = document.getElementById('copy-btn');
+      btn.textContent = '✓ Copied!';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = 'Copy';
+        btn.classList.remove('copied');
+      }, 2000);
+    }
+
+    // ── UI Helpers ──────────────────────────────────────────
+    function setLoading(show) {
+      document.getElementById('loading').classList.toggle('show', show);
+      document.querySelector('.btn-generate').disabled = show;
+    }
+
+    function showResult(caption, style) {
+      document.getElementById('result-text').textContent = caption;
+      document.getElementById('result-badge').textContent = style;
+      document.getElementById('result-box').classList.add('show');
+    }
+
+    function hideResult() {
+      document.getElementById('result-box').classList.remove('show');
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('error');
+      el.textContent = '⚠ ' + msg;
+      el.classList.add('show');
+    }
+
+    function hideError() {
+      document.getElementById('error').classList.remove('show');
+    }
+  </script>
+
+</body>
+</html>

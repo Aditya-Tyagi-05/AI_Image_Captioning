@@ -1,0 +1,5 @@
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+
+python3 -m http.server 5500
+open http://127.0.0.1:5500/index.html
+curl -sS http://127.0.0.1:8000/health
